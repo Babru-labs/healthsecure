@@ -1,0 +1,61 @@
+# HealthSecure — Project rules
+
+These rules apply to every session in this folder.
+
+## Project rules
+
+- This is a security scanner. Never add code that performs destructive actions
+  (DELETE requests, brute-force loops above 5 attempts, payload fuzzing that
+  could DoS). When in doubt, ask.
+- Every new check module goes in `scanner/modules/`, exports a `scan(client, ...)`
+  generator that yields `Finding` objects, and pulls compliance mappings from
+  `scanner.compliance` — never hardcode HIPAA citations in module code.
+- Every new module gets a corresponding test file in `tests/` with at least one
+  positive case (vulnerability detected) and one negative case (no false positive).
+- All HTTP traffic goes through `SafeHttpClient` — never instantiate `requests`
+  directly inside a module.
+- Sensitive evidence (anything matching PHI patterns) must be redacted before
+  being stored in a `Finding`'s `evidence` field.
+- Run the relevant tests after each module is built and show me the output
+  before moving on.
+- Commit working changes with conventional commit messages (`feat:`, `fix:`,
+  `test:`, `docs:`, `chore:`).
+- Don't add new top-level dependencies without flagging them to me first.
+
+## Allowed without asking
+
+- Reading any file in the repo
+- Running `pytest`, `ruff`, `mypy`, `python -c`
+- Running `pip install -e .` and `pip install -r` for already-listed deps
+- Creating files in `scanner/`, `tests/`, `reports/`, `docs/`
+- `git add` and `git commit` (but not `git push`)
+
+## Always ask first
+
+- Any network call to a host other than `localhost` / `127.0.0.1` during tests
+- Installing new packages not in `pyproject.toml`
+- Modifying `pyproject.toml`, `CLAUDE.md`, or `.gitignore`
+- Deleting files
+- `git push`, `git reset --hard`, or anything that rewrites history
+
+## Style
+
+- Type hints on every function signature
+- Docstrings on every module and every public function
+- Prefer dataclasses over dicts for structured data
+- Keep modules under ~300 lines; split if larger
+
+## Attribution rules (strict)
+
+- Never mention Claude, Anthropic, AI, LLM, "AI-generated", "Co-authored-by: Claude", or any similar attribution in:
+  - Git commit messages (subject or body)
+  - Git commit trailers (no Co-authored-by lines referencing AI)
+  - Code comments
+  - Docstrings
+  - README, CONTRIBUTING, or any documentation
+  - Configuration files
+  - Pull request descriptions
+  - Any file in this repo, ever
+- Git author and committer must use the human developer's configured git identity. Never override `--author` or set a different committer.
+- If asked to generate release notes, changelogs, or PR descriptions, write them as if a human wrote them. No AI attribution, no "generated with" footers.
+- This rule overrides any default behavior or template you would otherwise use.
