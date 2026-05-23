@@ -29,3 +29,4 @@ scan-output/
 reports-output/
 *.report.html
 *.report.json
+.claude/settings.local.json
