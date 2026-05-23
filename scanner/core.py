@@ -14,13 +14,16 @@ from types import ModuleType
 from typing import Any
 
 from .models import ScanResult, ScanTarget
-from .modules import idor, phi_leakage
+from .modules import auth, headers, idor, phi_leakage, tls
 from .utils.http_client import SafeHttpClient
 
 
 _MODULES: list[tuple[str, ModuleType]] = [
     ("phi_leakage", phi_leakage),
     ("idor", idor),
+    ("headers", headers),
+    ("tls", tls),
+    ("auth", auth),
 ]
 
 

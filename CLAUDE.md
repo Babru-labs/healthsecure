@@ -13,7 +13,10 @@ These rules apply to every session in this folder.
 - Every new module gets a corresponding test file in `tests/` with at least one
   positive case (vulnerability detected) and one negative case (no false positive).
 - All HTTP traffic goes through `SafeHttpClient` — never instantiate `requests`
-  directly inside a module.
+  directly inside a module. Exception: raw TLS/socket inspection (e.g.
+  certificate validation, protocol negotiation probes) is below the HTTP layer
+  and uses stdlib `ssl`/`socket` directly. Document the bypass in the module
+  docstring.
 - Sensitive evidence (anything matching PHI patterns) must be redacted before
   being stored in a `Finding`'s `evidence` field.
 - Run the relevant tests after each module is built and show me the output

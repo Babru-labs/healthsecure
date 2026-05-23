@@ -116,10 +116,15 @@ class SafeHttpClient:
                     time.sleep(sleep_for)
             self._call_times.append(time.monotonic())
 
-    def _build_headers(self, extra: dict[str, str] | None) -> dict[str, str]:
-        """Merge default UA + auth header with caller-supplied headers."""
+    def _build_headers(
+        self,
+        extra: dict[str, str] | None,
+        *,
+        authenticated: bool = True,
+    ) -> dict[str, str]:
+        """Merge default UA + (optional) auth header with caller-supplied headers."""
         headers: dict[str, str] = {"User-Agent": self.user_agent}
-        if self.auth_token:
+        if authenticated and self.auth_token:
             value = self.auth_token
             if self.auth_header.lower() == "authorization" and not value.lower().startswith(
                 ("bearer ", "basic ", "token ")
@@ -138,16 +143,21 @@ class SafeHttpClient:
         headers: dict[str, str] | None = None,
         timeout: int | None = None,
         allow_redirects: bool = True,
+        authenticated: bool = True,
         **kwargs: Any,
     ) -> requests.Response:
-        """Issue an HTTP request after scope + rate-limit checks."""
+        """Issue an HTTP request after scope + rate-limit checks.
+
+        ``authenticated=False`` suppresses the configured auth header for
+        this call — needed by checks that probe for unauthenticated access.
+        """
         if not self._in_scope(url):
             raise OutOfScopeError(f"Refusing out-of-scope request: {url}")
         self._throttle()
         return self.session.request(
             method.upper(),
             url,
-            headers=self._build_headers(headers),
+            headers=self._build_headers(headers, authenticated=authenticated),
             timeout=timeout or self.timeout,
             allow_redirects=allow_redirects,
             verify=self.verify_tls,
