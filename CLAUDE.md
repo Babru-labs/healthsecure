@@ -74,6 +74,14 @@ These rules apply to every session in this folder.
 - Tenant isolation is non-negotiable: every query that touches a
   tenant-owned resource MUST filter by `organization_id`. Use the repository
   pattern in `api/repositories/` so it's hard to forget.
+- Cross-tenant resource access returns 404, not 403. A 403 confirms
+  existence of a resource the caller cannot see, enabling tenant
+  enumeration. Every endpoint that takes a resource UUID treats "exists
+  in another org" identically to "does not exist". This applies even
+  when the caller is authenticated and the resource ID is valid — if
+  it's not in the caller's organization, it's 404. Role-based 403s
+  (e.g. viewer trying to create) are fine; those are about action
+  permissions, not resource visibility.
 - Secrets (auth tokens, API keys) are encrypted at rest using a symmetric
   key from the environment. Never log them, never include them in error
   messages, never include them in API responses (only `"is_set": true`).

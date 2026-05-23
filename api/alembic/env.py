@@ -8,9 +8,8 @@ from __future__ import annotations
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
-
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 from api.config import get_settings
 from api.models import Base  # noqa: F401 -- registers all models on Base.metadata

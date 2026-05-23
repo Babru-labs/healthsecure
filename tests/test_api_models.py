@@ -1,121 +1,25 @@
 """Tests for the control-plane schema, repositories, and encryption.
 
-Uses ``testcontainers-postgres`` to spin up a throwaway Postgres container
-per test session. Schema is created with ``Base.metadata.create_all`` so
-tests do not depend on running migrations (migrations are tested
-separately via ``alembic upgrade head`` against the dev DB).
+Shared DB fixtures (`postgres_url`, `engine`, `session`, `org`) come
+from :mod:`tests.conftest`, which also seeds the required env vars
+before any ``api.*`` package is imported.
 """
 
 from __future__ import annotations
 
-import os
 import uuid
-from collections.abc import AsyncIterator
 
 import pytest
-import pytest_asyncio
-from cryptography.fernet import Fernet
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from testcontainers.postgres import PostgresContainer
+from sqlalchemy.ext.asyncio import AsyncSession
 
-# Provide required settings before any `api.*` import that triggers Settings().
-os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode("utf-8"))
-os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-used-in-prod")
-os.environ.setdefault(
-    "DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/healthsecure_dev",
-)
-
-from api.models import Base, Organization, Target  # noqa: E402
-from api.models.api_key import ApiKey  # noqa: E402
-from api.models.finding import Finding  # noqa: E402
-from api.models.scan import Scan  # noqa: E402
-from api.models.user import User  # noqa: E402
-from api.repositories.organizations import OrganizationRepository  # noqa: E402
-from api.repositories.targets import TargetRepository  # noqa: E402
-from api.security import encryption  # noqa: E402
-
-
-@pytest.fixture(scope="session")
-def postgres_url() -> AsyncIterator[str]:
-    """Start a throwaway Postgres container for the test session."""
-    with PostgresContainer("postgres:16", driver=None) as pg:
-        sync_url = pg.get_connection_url()
-        # testcontainers returns 'postgresql+psycopg2://...' by default.
-        # We need the asyncpg URL for SQLAlchemy async.
-        async_url = sync_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
-        async_url = async_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-        yield async_url
-
-
-# Mirror of migration debb64caef2a. Kept as two separate statements because
-# asyncpg refuses to run multiple commands in one prepared exec.
-_TRIGGER_FN_SQL = """
-CREATE OR REPLACE FUNCTION check_finding_org_matches_scan()
-RETURNS TRIGGER AS $$
-DECLARE
-    scan_org_id UUID;
-BEGIN
-    SELECT organization_id INTO scan_org_id
-    FROM scans WHERE id = NEW.scan_id;
-
-    IF scan_org_id IS NULL THEN
-        RAISE EXCEPTION 'scan % does not exist', NEW.scan_id;
-    END IF;
-
-    IF NEW.organization_id != scan_org_id THEN
-        RAISE EXCEPTION 'finding.organization_id (%) does not match scans.organization_id (%) for scan %',
-            NEW.organization_id, scan_org_id, NEW.scan_id;
-    END IF;
-
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-"""
-
-_TRIGGER_SQL = """
-CREATE TRIGGER trg_findings_org_matches_scan
-BEFORE INSERT OR UPDATE OF organization_id, scan_id ON findings
-FOR EACH ROW
-EXECUTE FUNCTION check_finding_org_matches_scan();
-"""
-
-
-@pytest_asyncio.fixture(scope="session")
-async def engine(postgres_url: str):
-    """Async engine bound to the testcontainer Postgres."""
-    eng = create_async_engine(postgres_url, future=True)
-    async with eng.begin() as conn:
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pgcrypto;"))
-        await conn.run_sync(Base.metadata.create_all)
-        # Mirror the trigger migration so the test DB matches production.
-        await conn.execute(text(_TRIGGER_FN_SQL))
-        await conn.execute(text(_TRIGGER_SQL))
-    yield eng
-    await eng.dispose()
-
-
-@pytest_asyncio.fixture
-async def session(engine) -> AsyncIterator[AsyncSession]:
-    """A clean session whose changes are rolled back at the end of each test."""
-    SessionLocal = async_sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
-    async with SessionLocal() as s:
-        yield s
-        await s.rollback()
-    # Clean tables between tests (cascades clean everything else).
-    async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE organizations RESTART IDENTITY CASCADE;"))
-
-
-@pytest_asyncio.fixture
-async def org(session: AsyncSession) -> Organization:
-    """An organization for tests that need a tenant context."""
-    repo = OrganizationRepository(session)
-    o = await repo.create(name="Acme Health", slug="acme")
-    await session.commit()
-    return o
-
+from api.models import Organization, Target
+from api.models.api_key import ApiKey
+from api.models.finding import Finding
+from api.models.scan import Scan
+from api.models.user import User
+from api.repositories.organizations import OrganizationRepository
+from api.repositories.targets import TargetRepository
+from api.security import encryption
 
 # ---------------------------------------------------------------------------
 # Model round-trip tests
