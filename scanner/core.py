@@ -18,7 +18,6 @@ from .models import Finding, ScanResult, ScanTarget
 from .modules import auth, headers, idor, phi_leakage, tls
 from .utils.http_client import SafeHttpClient
 
-
 _MODULES: list[tuple[str, ModuleType]] = [
     ("phi_leakage", phi_leakage),
     ("idor", idor),

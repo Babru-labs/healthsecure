@@ -24,7 +24,6 @@ from scanner.modules.idor import (
 )
 from scanner.utils.http_client import SafeHttpClient
 
-
 HandlerFn = Callable[[str, str], tuple[int, dict[str, str], bytes]]
 
 

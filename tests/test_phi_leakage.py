@@ -18,7 +18,6 @@ from scanner.models import Category, Severity
 from scanner.modules.phi_leakage import _find_phi, _redact, scan
 from scanner.utils.http_client import SafeHttpClient
 
-
 Route = tuple[int, dict[str, str], str]
 
 

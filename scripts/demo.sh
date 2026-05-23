@@ -21,7 +21,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "[demo] starting vulnerable target on http://localhost:${PORT}"
-python tests/fixtures/vulnerable_app.py --port "$PORT" > /dev/null 2>&1 &
+python -m scanner._demo_target --port "$PORT" > /dev/null 2>&1 &
 APP_PID=$!
 
 echo "[demo] waiting for target to accept requests"

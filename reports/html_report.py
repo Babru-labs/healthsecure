@@ -13,8 +13,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from scanner import __version__
-from scanner.models import ComplianceMapping, Finding, ScanResult, Severity
-
+from scanner.models import ComplianceMapping, Finding, ScanResult
 
 SEVERITY_ORDER: tuple[str, ...] = ("critical", "high", "medium", "low", "info")
 

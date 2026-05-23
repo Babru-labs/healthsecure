@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from .models import Category, ComplianceMapping
 
-
 COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
     Category.PHI_LEAKAGE: ComplianceMapping(
         hipaa=[

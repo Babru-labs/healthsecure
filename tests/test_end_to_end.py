@@ -10,10 +10,12 @@ from collections.abc import Iterator
 
 import pytest
 
-from reports.html_report import HtmlReport
-from scanner.core import Scanner
-from scanner.models import Category, ScanTarget, Severity
-from tests.fixtures.vulnerable_app import vulnerable_app_server
+pytest.importorskip("flask", reason="flask is required for the bundled demo target")
+
+from reports.html_report import HtmlReport  # noqa: E402
+from scanner._demo_target import vulnerable_app_server  # noqa: E402
+from scanner.core import Scanner  # noqa: E402
+from scanner.models import Category, ScanTarget, Severity  # noqa: E402
 
 
 @pytest.fixture

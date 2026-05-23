@@ -23,7 +23,6 @@ from ..compliance import mapping_for
 from ..models import Category, Finding, Severity
 from ..utils.http_client import OutOfScopeError, SafeHttpClient
 
-
 HEALTHCARE_RESOURCES: tuple[str, ...] = (
     "patients", "patient", "users", "user", "appointments", "appointment",
     "prescriptions", "prescription", "records", "medical-records",

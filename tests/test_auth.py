@@ -14,14 +14,13 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from scanner.models import Category, Severity
+from scanner.models import Severity
 from scanner.modules.auth import (
     LOGIN_PROBE_ATTEMPTS,
     UNAUTH_PROBE_PATHS,
     scan,
 )
 from scanner.utils.http_client import SafeHttpClient
-
 
 HandlerFn = Callable[[str, str], tuple[int, dict[str, str], bytes]]
 

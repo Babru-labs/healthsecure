@@ -22,7 +22,6 @@ from ..compliance import mapping_for
 from ..models import Category, Finding, Severity
 from ..utils.http_client import OutOfScopeError, SafeHttpClient
 
-
 PROBE_PATHS: tuple[str, ...] = ("/", "/api/v1/health", "/api")
 
 INFO_DISCLOSURE_HEADERS: tuple[str, ...] = (

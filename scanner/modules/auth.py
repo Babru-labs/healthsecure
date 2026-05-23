@@ -19,7 +19,6 @@ from ..compliance import mapping_for
 from ..models import Category, Finding, Severity
 from ..utils.http_client import OutOfScopeError, SafeHttpClient
 
-
 UNAUTH_PROBE_PATHS: tuple[str, ...] = (
     "/api/v1/patients",
     "/api/v1/users",

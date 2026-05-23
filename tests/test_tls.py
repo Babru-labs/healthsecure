@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from scanner.models import Category, Severity
-from scanner.modules.tls import CERT_DATE_FORMAT, _check_cert_expiration, scan
+from scanner.modules.tls import _check_cert_expiration, scan
 
 
 class _StubClient:

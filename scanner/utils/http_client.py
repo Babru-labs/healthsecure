@@ -18,7 +18,6 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-
 DEFAULT_USER_AGENT = "HealthSecure-Scanner/0.1"
 
 

@@ -22,7 +22,6 @@ from ..compliance import mapping_for
 from ..models import Category, Finding, Severity
 from ..utils.http_client import SafeHttpClient
 
-
 CERT_TIMEOUT = 10.0
 PROBE_TIMEOUT = 5.0
 EXPIRY_WARNING_DAYS = 30

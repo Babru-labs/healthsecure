@@ -27,7 +27,6 @@ from ..compliance import mapping_for
 from ..models import Category, Finding, Severity
 from ..utils.http_client import OutOfScopeError, SafeHttpClient
 
-
 MAX_HITS_PER_RESPONSE = 10
 CONTEXT_WINDOW = 40
 OWASP_REF = "A01:2021"
