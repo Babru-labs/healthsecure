@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HealthSecure Scan Report — {{ result.target.url }}</title>
+<style>
+:root {
+  --crit: #B00020;
+  --high: #E55934;
+  --med:  #F2A65A;
+  --low:  #4A90E2;
+  --info: #6B7280;
+  --ink:  #0F1B3D;
+  --ink-soft: #2A3656;
+  --paper: #FFFFFF;
+  --rule: #E5E7EB;
+  --muted: #6B7280;
+  --code-bg: #F6F8FA;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--paper); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  margin: 0;
+  padding: 0;
+  line-height: 1.5;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 2.5rem 2rem 4rem;
+}
+
+/* Header */
+header.report-header {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+header.report-header .brand {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+header.report-header .tagline {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
+header.report-header .meta {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 0.2rem 1rem;
+  font-size: 0.85rem;
+  margin-top: 1.2rem;
+}
+header.report-header .meta dt {
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  align-self: center;
+}
+header.report-header .meta dd {
+  margin: 0;
+  word-break: break-all;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Section titles */
+h2.section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin: 2.5rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+/* Severity counter cards */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.counter {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1rem 0.75rem;
+  text-align: center;
+  background: var(--paper);
+}
+.counter .num {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.counter .label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.45rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.counter.critical .num { color: var(--crit); }
+.counter.high     .num { color: var(--high); }
+.counter.medium   .num { color: var(--med);  }
+.counter.low      .num { color: var(--low);  }
+.counter.info     .num { color: var(--info); }
+
+/* Compliance impact preview */
+.compliance-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.compliance-card {
+  border-left: 3px solid var(--ink);
+  padding: 0.6rem 0.85rem;
+  background: var(--code-bg);
+  border-radius: 0 4px 4px 0;
+}
+.compliance-card .label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.compliance-card .count {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 0.15rem;
+}
+.compliance-card .count small {
+  font-weight: 500;
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-left: 0.2rem;
+}
+
+/* Metadata grid */
+.metadata-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  font-size: 0.85rem;
+  margin: 1rem 0 0.5rem;
+}
+.metadata-grid dt {
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+.metadata-grid dd { margin: 0; }
+
+/* Errors */
+.errors-box {
+  background: #FFF6E5;
+  border: 1px solid #E5C9A0;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.5rem;
+  font-size: 0.85rem;
+}
+.errors-box strong { display: block; margin-bottom: 0.25rem; }
+.errors-box ul { margin: 0; padding-left: 1.2rem; }
+
+/* Findings */
+.findings-group { margin-bottom: 1.5rem; }
+.sev-heading {
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.finding {
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: 4px;
+  padding: 1.1rem 1.4rem;
+  margin-bottom: 1rem;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  background: var(--paper);
+}
+.finding.critical { border-left-color: var(--crit); }
+.finding.high     { border-left-color: var(--high); }
+.finding.medium   { border-left-color: var(--med);  }
+.finding.low      { border-left-color: var(--low);  }
+.finding.info     { border-left-color: var(--info); }
+
+.finding .title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.finding h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  flex: 1;
+  color: var(--ink);
+}
+.pill {
+  display: inline-block;
+  padding: 0.18rem 0.65rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+  color: white;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pill.critical { background: var(--crit); }
+.pill.high     { background: var(--high); }
+.pill.medium   { background: var(--med);  }
+.pill.low      { background: var(--low);  }
+.pill.info     { background: var(--info); }
+
+.badge-row { margin-bottom: 0.7rem; }
+.badge {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--paper);
+  margin-right: 0.3rem;
+}
+
+.field { margin: 0.7rem 0; }
+.field-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+.field-value { margin: 0; }
+.location-code {
+  background: var(--code-bg);
+  padding: 0.18rem 0.5rem;
+  border-radius: 3px;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  word-break: break-all;
+  color: var(--ink);
+  display: inline-block;
+  user-select: all;
+}
+.evidence {
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.7rem 0.9rem;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+  color: var(--ink);
+}
+
+/* Compliance impact per finding */
+.compliance-block {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed var(--rule);
+}
+.citation-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 0.4rem 1rem;
+  margin-top: 0.4rem;
+}
+.citation-row .framework {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  padding-top: 0.15rem;
+}
+.citation-row ul {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.85rem;
+}
+.citation-row li { margin: 0; padding: 0; }
+
+.refs {
+  margin-top: 0.7rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Footer */
+footer.report-footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+@media print {
+  .page { max-width: 100%; padding: 1rem; }
+  .finding { break-inside: avoid; page-break-inside: avoid; }
+  header.report-header, .summary-grid, .compliance-row { break-inside: avoid; }
+  body { font-size: 11pt; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="report-header">
+  <div class="brand">HealthSecure</div>
+  <div class="tagline">Application Security Scan Report</div>
+  <dl class="meta">
+    <dt>Scan ID</dt><dd>{{ scan_id }}</dd>
+    <dt>Date</dt><dd>{{ result.started_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+    <dt>Target</dt><dd><span class="location-code">{{ result.target.url }}</span></dd>
+  </dl>
+</header>
+
+<h2 class="section-title">Executive Summary</h2>
+
+<div class="summary-grid">
+  {% for label in severity_order %}
+  <div class="counter {{ label }}">
+    <div class="num">{{ result.counts().get(label, 0) }}</div>
+    <div class="label">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="compliance-row">
+  <div class="compliance-card">
+    <div class="label">HIPAA</div>
+    <div class="count">{{ compliance_counts.hipaa }}<small>citations</small></div>
+  </div>
+  <div class="compliance-card">
+    <div class="label">GDPR</div>
+    <div class="count">{{ compliance_counts.gdpr }}<small>citations</small></div>
+  </div>
+  <div class="compliance-card">
+    <div class="label">HITRUST</div>
+    <div class="count">{{ compliance_counts.hitrust }}<small>citations</small></div>
+  </div>
+  <div class="compliance-card">
+    <div class="label">India DPDP</div>
+    <div class="count">{{ compliance_counts.dpdp }}<small>citations</small></div>
+  </div>
+</div>
+
+<dl class="metadata-grid">
+  <dt>Scan duration</dt><dd>{{ duration_text }}</dd>
+  <dt>Modules run</dt><dd>{{ result.modules_run|join(", ") if result.modules_run else "—" }}</dd>
+</dl>
+
+{% if result.errors %}
+<div class="errors-box">
+  <strong>Scan errors:</strong>
+  <ul>{% for err in result.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<h2 class="section-title">Findings</h2>
+
+{% if not result.findings %}
+<p>No findings to report.</p>
+{% endif %}
+
+{% for label in severity_order %}
+  {% set bucket = findings_by_severity[label] %}
+  {% if bucket %}
+  <div class="findings-group">
+    <div class="sev-heading">{{ label }} ({{ bucket|length }})</div>
+    {% for f in bucket %}
+    <div class="finding {{ f.severity.label }}">
+      <div class="title-row">
+        <h3>{{ f.title }}</h3>
+        <span class="pill {{ f.severity.label }}">{{ f.severity.label }}</span>
+      </div>
+      <div class="badge-row">
+        <span class="badge">{{ f.category.value }}</span>
+        {% if f.cwe %}<span class="badge">{{ f.cwe }}</span>{% endif %}
+        {% if f.owasp %}<span class="badge">OWASP {{ f.owasp }}</span>{% endif %}
+      </div>
+
+      <div class="field">
+        <div class="field-label">Location</div>
+        <div class="field-value"><span class="location-code">{{ f.location }}</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Description</div>
+        <p class="field-value">{{ f.description }}</p>
+      </div>
+
+      {% if f.evidence %}
+      <div class="field">
+        <div class="field-label">Evidence</div>
+        <pre class="evidence">{{ f.evidence }}</pre>
+      </div>
+      {% endif %}
+
+      {% if f.remediation %}
+      <div class="field">
+        <div class="field-label">Remediation</div>
+        <p class="field-value">{{ f.remediation }}</p>
+      </div>
+      {% endif %}
+
+      <div class="compliance-block">
+        <div class="field-label">Compliance Impact</div>
+        {% if f.compliance.hipaa %}
+        <div class="citation-row">
+          <div class="framework">HIPAA</div>
+          <ul>{% for c in f.compliance.hipaa %}<li>{{ c }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% if f.compliance.gdpr %}
+        <div class="citation-row">
+          <div class="framework">GDPR</div>
+          <ul>{% for c in f.compliance.gdpr %}<li>{{ c }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% if f.compliance.hitrust %}
+        <div class="citation-row">
+          <div class="framework">HITRUST</div>
+          <ul>{% for c in f.compliance.hitrust %}<li>{{ c }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% if f.compliance.dpdp %}
+        <div class="citation-row">
+          <div class="framework">India DPDP</div>
+          <ul>{% for c in f.compliance.dpdp %}<li>{{ c }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if f.references %}
+      <div class="refs">
+        References: {% for r in f.references %}<a href="{{ r }}">{{ r }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+<footer class="report-footer">
+  Generated by HealthSecure v{{ version }}
+</footer>
+
+</div>
+</body>
+</html>

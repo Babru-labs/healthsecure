@@ -175,6 +175,38 @@ def test_clean_response_yields_no_findings() -> None:
     )
 
 
+def test_phi_in_response_header_yields_single_finding() -> None:
+    """A header that matches both a suspicious name AND a PHI value pattern
+    must produce one combined finding, not two."""
+    routes: dict[str, Route] = {
+        "/": (
+            200,
+            {"X-User-Email": "demo@example.com"},
+            '{"app":"ok"}',
+        ),
+    }
+    with mock_server(routes) as base:
+        client = SafeHttpClient(base, rate_limit_rps=0)
+        findings = list(scan(client))
+
+    header_findings = [
+        f for f in findings
+        if f.severity == Severity.HIGH and f.cwe == "CWE-200"
+    ]
+    assert len(header_findings) == 1, (
+        f"expected exactly one PHI-header finding, got {len(header_findings)}: "
+        f"{[f.title for f in header_findings]}"
+    )
+    f = header_findings[0]
+    assert "X-User-Email" in f.title, f"title was: {f.title!r}"
+    # Evidence should reference both signals: name match + value pattern.
+    assert "X-User-Email" in f.evidence
+    assert "header name matches" in f.evidence.lower()
+    assert "value contains" in f.evidence.lower()
+    # Raw email must be redacted.
+    assert "demo@example.com" not in f.evidence
+
+
 def test_compliance_mapping_pulled_from_central_module() -> None:
     """Findings must source HIPAA/GDPR/etc. citations from scanner.compliance."""
     from scanner.compliance import mapping_for

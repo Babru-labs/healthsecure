@@ -71,9 +71,25 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
     Category.SECURITY_HEADERS: ComplianceMapping(
-        hipaa=["164.312(e)(1) — Transmission Security", "164.312(c)(1) — Integrity"],
+        hipaa=[
+            "164.308(a)(1)(ii)(A) — Risk Analysis",
+            "164.308(a)(8) — Evaluation",
+            "164.312(c)(1) — Integrity",
+        ],
         gdpr=["Art. 32 — Security of processing", "Art. 25 — Data protection by design"],
         hitrust=["10.k — Application Vulnerability Management"],
+        dpdp=["Sec. 8(5) — Reasonable security safeguards"],
+    ),
+    Category.TRANSMISSION_HEADERS: ComplianceMapping(
+        hipaa=[
+            "164.312(e)(1) — Transmission Security",
+            "164.312(e)(2)(ii) — Encryption (transmission)",
+        ],
+        gdpr=["Art. 32 — Security of processing", "Art. 25 — Data protection by design"],
+        hitrust=[
+            "09.s — Information Exchange Policies",
+            "10.k — Application Vulnerability Management",
+        ],
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
     Category.TLS: ComplianceMapping(

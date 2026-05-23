@@ -39,6 +39,7 @@ class _HeaderSpec(NamedTuple):
     validator: Callable[[str], bool]
     healthcare_context: str
     remediation: str
+    category: Category
 
 
 def _validate_hsts(value: str) -> bool:
@@ -88,6 +89,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         "in transit; directly relevant to the HIPAA Transmission Security rule.",
         "Send 'Strict-Transport-Security: max-age=31536000; includeSubDomains' "
         "from every HTTPS response. Consider 'preload' once stable.",
+        Category.TRANSMISSION_HEADERS,
     ),
     _HeaderSpec(
         "Content-Security-Policy",
@@ -97,6 +99,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         "session tokens or PHI rendered on the page.",
         "Define a strict default-src or script-src directive; iteratively "
         "tighten using report-only mode first.",
+        Category.SECURITY_HEADERS,
     ),
     _HeaderSpec(
         "X-Content-Type-Options",
@@ -104,6 +107,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         _validate_xcto,
         "Blocks MIME-sniffing into executable content; cheap, no downside.",
         "Return 'X-Content-Type-Options: nosniff' on every response.",
+        Category.SECURITY_HEADERS,
     ),
     _HeaderSpec(
         "X-Frame-Options",
@@ -113,6 +117,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         "appointment booking or prescription approval.",
         "Return 'X-Frame-Options: DENY' or 'SAMEORIGIN', or set a CSP "
         "frame-ancestors directive.",
+        Category.SECURITY_HEADERS,
     ),
     _HeaderSpec(
         "Referrer-Policy",
@@ -123,6 +128,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         "the Referer header — a major HIPAA concern.",
         "Set Referrer-Policy to one of: no-referrer, same-origin, "
         "strict-origin, strict-origin-when-cross-origin.",
+        Category.TRANSMISSION_HEADERS,
     ),
     _HeaderSpec(
         "Permissions-Policy",
@@ -132,6 +138,7 @@ _REQUIRED: tuple[_HeaderSpec, ...] = (
         "restrict feature access via Permissions-Policy.",
         "Define an explicit Permissions-Policy enumerating allowed "
         "features and origins.",
+        Category.SECURITY_HEADERS,
     ),
 )
 
@@ -165,11 +172,11 @@ def _missing_finding(spec: _HeaderSpec, url: str) -> Finding:
             f"{spec.healthcare_context}"
         ),
         severity=spec.severity,
-        category=Category.SECURITY_HEADERS,
+        category=spec.category,
         location=url,
         evidence=f"{spec.name}: <not present>",
         remediation=spec.remediation,
-        compliance=mapping_for(Category.SECURITY_HEADERS),
+        compliance=mapping_for(spec.category),
         cwe="CWE-693",
         owasp=OWASP_HEADERS_REF,
     )
@@ -183,11 +190,11 @@ def _weak_finding(spec: _HeaderSpec, url: str, value: str) -> Finding:
             f"the recommended configuration. {spec.healthcare_context}"
         ),
         severity=Severity.LOW,
-        category=Category.SECURITY_HEADERS,
+        category=spec.category,
         location=url,
         evidence=f"{spec.name}: {value}",
         remediation=spec.remediation,
-        compliance=mapping_for(Category.SECURITY_HEADERS),
+        compliance=mapping_for(spec.category),
         cwe="CWE-693",
         owasp=OWASP_HEADERS_REF,
     )

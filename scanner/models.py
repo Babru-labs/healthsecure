@@ -34,6 +34,7 @@ class Category(Enum):
     INJECTION = "injection"
     XSS = "xss"
     SECURITY_HEADERS = "security_headers"
+    TRANSMISSION_HEADERS = "transmission_headers"
     TLS = "tls"
     CRYPTO = "crypto"
     LOGGING = "logging"

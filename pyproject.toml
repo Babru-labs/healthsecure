@@ -31,6 +31,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=7.4",
+  "flask>=3.0",
 ]
 
 [project.scripts]
@@ -39,6 +40,9 @@ healthsecure = "scanner.cli:main"
 [tool.setuptools.packages.find]
 include = ["scanner*", "reports*"]
 exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+reports = ["templates/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

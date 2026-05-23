@@ -283,62 +283,47 @@ def _check_response_headers(client: SafeHttpClient) -> Iterator[Finding]:
     if resp is None:
         return
 
-    suspicious: list[tuple[str, str]] = []
-    phi_in_headers: list[_Hit] = []
+    findings_emitted = 0
     for name, value in resp.headers.items():
-        if name.lower() in SUSPICIOUS_HEADERS:
-            suspicious.append((name, value))
-        if len(phi_in_headers) < MAX_HITS_PER_RESPONSE:
-            for hit in _find_phi(value):
-                phi_in_headers.append(hit)
-                if len(phi_in_headers) >= MAX_HITS_PER_RESPONSE:
-                    break
+        if findings_emitted >= MAX_HITS_PER_RESPONSE:
+            break
 
-    if suspicious:
-        evidence = "; ".join(f"{n}={_redact(v)}" for n, v in suspicious)
+        name_match = name.lower() in SUSPICIOUS_HEADERS
+        value_hits = _find_phi(value)
+        if not (name_match or value_hits):
+            continue
+
+        # Combine both signals into one finding per header — they share
+        # a root cause (header carries PHI), so two findings would
+        # double-report the same leak.
+        evidence_parts = [f"{name}: {_redact(value)}"]
+        if name_match:
+            evidence_parts.append("header name matches known PHI-carrier pattern")
+        if value_hits:
+            evidence_parts.append(f"value contains: {_format_evidence(value_hits)}")
+
         yield Finding(
-            title="Suspicious PHI-bearing response header(s) detected",
+            title=f"PHI exposed via {name} response header",
             description=(
-                f"Response advertises {len(suspicious)} header(s) whose "
-                f"names suggest PHI is being returned out-of-band. Headers "
-                f"are logged by proxies, CDNs, and browser dev tools — any "
-                f"PHI carried there is more leaky than equivalent body data."
+                f"Response header {name} carries data that should not "
+                f"transit out-of-band. Headers are logged by proxies, "
+                f"CDNs, and browser dev tools — any PHI carried there "
+                f"is more leaky than equivalent body data."
             ),
             severity=Severity.HIGH,
             category=Category.PHI_LEAKAGE,
             location=url,
-            evidence=evidence,
+            evidence=" | ".join(evidence_parts),
             remediation=(
-                "Remove headers that carry user-identifying data. Move "
-                "anything that must travel with the response into the body "
-                "behind authentication, and audit upstream middleware that "
-                "may be setting these headers."
+                "Remove the header or strip its PHI before the response "
+                "is finalized. Audit middleware that may be setting "
+                "user-identifying values into response headers."
             ),
             compliance=compliance,
             cwe="CWE-200",
             owasp=OWASP_REF,
         )
-
-    if phi_in_headers:
-        yield Finding(
-            title="PHI value(s) in response headers",
-            description=(
-                f"Detected {len(phi_in_headers)} PHI pattern match(es) in "
-                f"response header values. Even single-request exposure to "
-                f"intermediaries qualifies as transmission of PHI."
-            ),
-            severity=Severity.HIGH,
-            category=Category.PHI_LEAKAGE,
-            location=url,
-            evidence=_format_evidence(phi_in_headers),
-            remediation=(
-                "Audit which middleware sets these headers and strip the "
-                "PHI before the response is finalized."
-            ),
-            compliance=compliance,
-            cwe="CWE-200",
-            owasp=OWASP_REF,
-        )
+        findings_emitted += 1
 
 
 def scan(client: SafeHttpClient) -> Iterator[Finding]:

@@ -74,16 +74,27 @@ def test_no_security_headers_yields_six_findings() -> None:
         client = SafeHttpClient(base, rate_limit_rps=0)
         findings = list(scan(client))
 
-    required_findings = [
-        f for f in findings if f.category == Category.SECURITY_HEADERS
+    header_findings = [
+        f for f in findings
+        if f.category in (Category.SECURITY_HEADERS, Category.TRANSMISSION_HEADERS)
     ]
     misconfig_findings = [
         f for f in findings if f.category == Category.MISCONFIG
     ]
-    assert len(required_findings) == 6, (
-        f"expected 6 security-header findings, got "
-        f"{[f.title for f in required_findings]}"
+    assert len(header_findings) == 6, (
+        f"expected 6 header findings (security + transmission), got "
+        f"{[(f.category.value, f.title) for f in header_findings]}"
     )
+    # HSTS and Referrer-Policy are transmission-security controls; the
+    # remaining four are general security headers.
+    transmission = [
+        f for f in header_findings if f.category == Category.TRANSMISSION_HEADERS
+    ]
+    security = [
+        f for f in header_findings if f.category == Category.SECURITY_HEADERS
+    ]
+    assert len(transmission) == 2
+    assert len(security) == 4
     assert misconfig_findings == [], (
         f"expected zero misconfig (info-disclosure) findings, got "
         f"{[f.title for f in misconfig_findings]}"
