@@ -51,6 +51,16 @@ def cli() -> None:
     default=None,
     help="Write JSON report to this path.",
 )
+@click.option(
+    "--rate-limit",
+    type=float,
+    default=5.0,
+    show_default=True,
+    help=(
+        "Maximum requests per second per target (default: 5.0). "
+        "Lower this for production systems."
+    ),
+)
 def scan(
     url: str,
     auth_token: str | None,
@@ -59,6 +69,7 @@ def scan(
     excluded_paths: tuple[str, ...],
     test_user_ids: tuple[str, ...],
     json_out: Path | None,
+    rate_limit: float,
 ) -> None:
     """Run a scan against URL."""
     target = ScanTarget(
@@ -68,6 +79,7 @@ def scan(
         scope=list(scope),
         excluded_paths=list(excluded_paths),
         test_user_ids=list(test_user_ids),
+        rate_limit_rps=rate_limit,
     )
     scanner = Scanner()
     console.print(f"[bold]Scanning[/bold] {url}")
