@@ -31,18 +31,33 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=7.4",
+  "pytest-asyncio>=0.23",
   "ruff>=0.5",
   "flask>=3.0",  # via selftest extra; duplicated here for one-shot dev install
+  "testcontainers[postgres]>=4.0",
 ]
 # Required by `healthsecure selftest` and the bundled vulnerable demo target.
 # Kept out of base deps so a normal install stays slim.
 selftest = ["flask>=3.0"]
+api = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy[asyncio]>=2.0",
+  "asyncpg>=0.30",
+  "psycopg2-binary>=2.9",  # sync driver, used by Alembic only
+  "alembic>=1.13",
+  "pydantic-settings>=2.6",
+  "cryptography>=43",
+  "python-jose[cryptography]>=3.3",
+  "passlib[bcrypt]>=1.7",
+]
 
 [project.scripts]
 healthsecure = "scanner.cli:main"
+healthsecure-api = "api.main:run"
 
 [tool.setuptools.packages.find]
-include = ["scanner*", "reports*"]
+include = ["scanner*", "reports*", "api*"]
 exclude = ["tests*"]
 
 [tool.setuptools.package-data]
@@ -50,6 +65,9 @@ reports = ["templates/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [tool.ruff]
 line-length = 100

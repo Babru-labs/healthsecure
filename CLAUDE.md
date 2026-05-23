@@ -62,3 +62,26 @@ These rules apply to every session in this folder.
 - Git author and committer must use the human developer's configured git identity. Never override `--author` or set a different committer.
 - If asked to generate release notes, changelogs, or PR descriptions, write them as if a human wrote them. No AI attribution, no "generated with" footers.
 - This rule overrides any default behavior or template you would otherwise use.
+
+## SaaS layer rules
+
+- The scanner engine (`scanner/`, `reports/`) is treated as a stable library.
+  Don't modify it from API/worker code; if a change is needed, raise it
+  explicitly before touching it.
+- All database access goes through SQLAlchemy async sessions. No raw SQL
+  except in Alembic migrations.
+- Every model has `created_at` and `updated_at` timestamps (UTC).
+- Tenant isolation is non-negotiable: every query that touches a
+  tenant-owned resource MUST filter by `organization_id`. Use the repository
+  pattern in `api/repositories/` so it's hard to forget.
+- Secrets (auth tokens, API keys) are encrypted at rest using a symmetric
+  key from the environment. Never log them, never include them in error
+  messages, never include them in API responses (only `"is_set": true`).
+- Every Alembic migration is reviewed by me before being applied. No
+  auto-generated migrations committed without review.
+- Async tests share a session-scoped event loop, configured in
+  `pyproject.toml` via `asyncio_default_fixture_loop_scope` and
+  `asyncio_default_test_loop_scope`. New async fixtures and tests must
+  respect this scope; per-test event loops will conflict with the
+  session-scoped SQLAlchemy engine and cause "another operation is in
+  progress" asyncpg errors.
