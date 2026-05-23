@@ -1,47 +1,66 @@
-"""Scan orchestrator: runs registered check modules against a ScanTarget."""
+"""Scan orchestrator: runs every registered check module against a target.
+
+To add a new module: import it below, append a ``(name, module)`` entry to
+``_MODULES``. If the module's ``scan`` signature names a kwarg that exists
+as an attribute on :class:`ScanTarget`, the value is forwarded
+automatically — no plumbing in this file required.
+"""
 
 from __future__ import annotations
 
+import inspect
 from datetime import datetime, timezone
-from typing import Callable, Protocol
+from types import ModuleType
+from typing import Any
 
-from .models import Finding, ScanResult, ScanTarget
+from .models import ScanResult, ScanTarget
+from .modules import idor, phi_leakage
 from .utils.http_client import SafeHttpClient
 
 
-class CheckModule(Protocol):
-    name: str
+_MODULES: list[tuple[str, ModuleType]] = [
+    ("phi_leakage", phi_leakage),
+    ("idor", idor),
+]
 
-    def run(self, target: ScanTarget, client: SafeHttpClient) -> list[Finding]:
-        ...
 
+def _kwargs_for(module: ModuleType, target: ScanTarget) -> dict[str, Any]:
+    """Build kwargs for ``module.scan`` by matching its params to target attrs.
 
-CheckCallable = Callable[[ScanTarget, SafeHttpClient], list[Finding]]
+    ``client`` is excluded — it's passed positionally by the caller. Any
+    other parameter name that exists as an attribute on ``target`` is
+    forwarded; unknown parameters are left to their defaults.
+    """
+    sig = inspect.signature(module.scan)
+    kwargs: dict[str, Any] = {}
+    for name in sig.parameters:
+        if name == "client":
+            continue
+        if hasattr(target, name):
+            kwargs[name] = getattr(target, name)
+    return kwargs
 
 
 class Scanner:
-    def __init__(self, modules: list[CheckModule] | None = None) -> None:
-        self.modules: list[CheckModule] = list(modules or [])
-
-    def register(self, module: CheckModule) -> None:
-        self.modules.append(module)
+    """Runs all registered check modules against a target."""
 
     def scan(self, target: ScanTarget) -> ScanResult:
-        """Run all registered modules against ``target`` and return a ScanResult."""
+        """Execute every registered module, isolating per-module failures."""
         result = ScanResult(target=target)
         with SafeHttpClient(
             target.url,
             scope=target.scope or None,
             auth_token=target.auth_token,
             auth_header=target.auth_header,
+            rate_limit_rps=target.rate_limit_rps,
         ) as client:
-            for module in self.modules:
-                module_name = getattr(module, "name", module.__class__.__name__)
+            for module_name, module in _MODULES:
+                result.modules_run.append(module_name)
                 try:
-                    findings = module.run(target, client)
-                    for f in findings:
-                        result.add_finding(f)
+                    kwargs = _kwargs_for(module, target)
+                    for finding in module.scan(client, **kwargs):
+                        result.add_finding(finding)
                 except Exception as exc:
-                    result.add_error(f"{module_name}: {exc}")
+                    result.add_error(f"{module_name}: {exc!r}")
         result.completed_at = datetime.now(timezone.utc)
         return result

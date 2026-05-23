@@ -101,6 +101,7 @@ class ScanTarget:
     scope: list[str] = field(default_factory=list)
     excluded_paths: list[str] = field(default_factory=list)
     test_user_ids: list[str] = field(default_factory=list)
+    rate_limit_rps: float = 5.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,6 +110,7 @@ class ScanTarget:
             "scope": list(self.scope),
             "excluded_paths": list(self.excluded_paths),
             "test_user_ids": list(self.test_user_ids),
+            "rate_limit_rps": self.rate_limit_rps,
         }
 
 
@@ -119,6 +121,7 @@ class ScanResult:
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: datetime | None = None
     errors: list[str] = field(default_factory=list)
+    modules_run: list[str] = field(default_factory=list)
 
     def add_finding(self, finding: Finding) -> None:
         self.findings.append(finding)
@@ -149,6 +152,7 @@ class ScanResult:
             "started_at": self.started_at.isoformat(),
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "duration_seconds": self.duration_seconds(),
+            "modules_run": list(self.modules_run),
             "counts": self.counts(),
             "errors": list(self.errors),
             "findings": [f.to_dict() for f in self.sorted_findings()],
