@@ -11,14 +11,15 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ChevronDown,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
   Settings,
   ShieldCheck,
   Target as TargetIcon,
+  User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { logout as apiLogout } from "@/lib/api/auth";
+import type { User } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/auth/store";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +65,7 @@ const NAV: NavItem[] = [
   {
     label: "Findings",
     href: "/findings",
-    icon: AlertTriangle,
+    icon: ListChecks,
     disabled: true,
     disabledReason: "Coming soon",
   },
@@ -76,14 +78,34 @@ const NAV: NavItem[] = [
   },
 ];
 
-function initialsOf(email: string | null | undefined): string {
-  if (!email) return "—";
-  const local = email.split("@")[0] ?? "";
-  const parts = local.split(/[._-]/).filter(Boolean);
-  if (parts.length === 0) return email.slice(0, 2).toUpperCase();
-  const first = parts[0]?.[0] ?? "";
-  const last = parts[parts.length - 1]?.[0] ?? "";
-  return (first + last).toUpperCase() || email.slice(0, 2).toUpperCase();
+/**
+ * Two-letter initials for the avatar, or ``null`` to signal the caller
+ * should render the User icon fallback instead.
+ *
+ * Order of preference:
+ *   1. ``user.name`` (future field on the API — wired but not yet
+ *      populated; the cast is a single point to remove once it exists)
+ *      → first letter of first word + first letter of last word.
+ *   2. Letters from the email's local-part (digits/symbols stripped so
+ *      ``smoke-1779607189359@x`` → "SM", not "S1").
+ *   3. Anything shorter than two letters falls through to the icon.
+ */
+function userInitials(user: User | null | undefined): string | null {
+  if (!user) return null;
+
+  const name = (user as User & { name?: string }).name;
+  if (name) {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    const first = words[0]?.[0] ?? "";
+    const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "";
+    const combined = (first + last).toUpperCase();
+    if (combined.length >= 2) return combined;
+  }
+
+  const local = user.email.split("@")[0] ?? "";
+  const letters = local.replace(/[^A-Za-z]/g, "");
+  if (letters.length >= 2) return letters.slice(0, 2).toUpperCase();
+  return null;
 }
 
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -155,10 +177,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Org switcher placeholder — visual affordance only in v1.
             The chevron + hover hint signals "this will be clickable later"
-            without misleading users into expecting it works today. */}
-        <div className="hidden md:flex items-center gap-2 text-sm text-muted-foreground rounded border border-transparent px-2 py-1 hover:bg-slate-50">
-          <span className="text-foreground">{organization?.name ?? "—"}</span>
-          <ChevronDown className="h-4 w-4 opacity-50" />
+            without misleading users into expecting it works today.
+            Org name truncates so a long tenant name can't push the user
+            menu off-screen. */}
+        <div className="hidden md:flex min-w-0 items-center gap-2 text-sm text-muted-foreground rounded border border-transparent px-2 py-1 hover:bg-slate-50">
+          <span className="max-w-[200px] truncate text-foreground">
+            {organization?.name ?? "—"}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
         </div>
 
         <div className="ml-auto flex items-center">
@@ -166,7 +192,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="gap-2" aria-label="User menu">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-secondary text-xs font-medium">
-                  {initialsOf(user?.email)}
+                  {userInitials(user) ?? (
+                    <UserIcon
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      aria-hidden
+                    />
+                  )}
                 </span>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </Button>

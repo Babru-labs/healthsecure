@@ -16,7 +16,10 @@ const BASE = process.env.SMOKE_DASHBOARD_URL ?? "http://localhost:3000";
 const SUFFIX = `${Date.now()}`;
 const EMAIL = `smoke-${SUFFIX}@example.com`;
 const PASSWORD = "smokeTestPass1234";
-const ORG_NAME = `Smoke ${SUFFIX}`;
+// Deliberately long org name (~60 chars) so the top-bar truncation is
+// exercised end-to-end. If the truncate class ever regresses, the
+// screenshot will show the name pushing the user menu off-screen.
+const ORG_NAME = `Long Health Organization Name For Truncation Testing ${SUFFIX}`;
 const ORG_SLUG = `smoke-${SUFFIX}`;
 
 const screenshotPath = resolve(
