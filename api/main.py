@@ -80,10 +80,15 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if settings.environment != "prod" else None,
     )
 
+    # CORS: the dashboard authenticates with bearer tokens in the
+    # Authorization header (see web/src/lib/auth/store.ts). We do NOT
+    # send cookies, so allow_credentials stays False — which keeps the
+    # browser's CORS preflight permissive and lets us avoid the CSRF
+    # plumbing a cookie-based session would force on us.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )

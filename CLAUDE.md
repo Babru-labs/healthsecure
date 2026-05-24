@@ -93,3 +93,16 @@ These rules apply to every session in this folder.
   respect this scope; per-test event loops will conflict with the
   session-scoped SQLAlchemy engine and cause "another operation is in
   progress" asyncpg errors.
+- Web lint is currently unconfigured pending Next 14 / ESLint 9
+  flat-config stabilization. Revisit when Next 15 lands or when the
+  ecosystem settles. `pnpm next lint` no-ops gracefully today.
+- Logout is currently best-effort: the JWT remains valid server-side
+  until its expiry. Before any SOC 2 work, add a server-side token
+  revocation mechanism (Redis-backed JTI denylist with TTL matching
+  token lifetime). Track as a known security gap.
+- All shadcn/ui primitives in `web/src/components/ui` are hand-written
+  from the canonical shadcn templates because the current `shadcn@latest`
+  CLI ships `@base-ui/react` + `base-nova` by default, which is
+  incompatible with the Radix-based design we want. Do not run
+  `pnpm dlx shadcn add` without first verifying the template family it
+  would install.

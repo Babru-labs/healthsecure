@@ -35,7 +35,10 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60 * 24 * 7
 
     environment: Literal["dev", "staging", "prod"] = "dev"
-    cors_origins: list[str] = ["http://localhost:3000"]
+    # Next.js dev defaults to :3000 but auto-bumps to the next free port
+    # when 3000 is busy. Allowing both keeps local dev frictionless
+    # without sacrificing the deny-by-default posture.
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
     @property
     def sync_database_url(self) -> str:

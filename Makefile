@@ -1,6 +1,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: dev-up dev-down dev-logs dev-psql dev-reset migrate
+.PHONY: dev-up dev-down dev-logs dev-psql dev-reset migrate migrate-revision \
+        web-install web-dev web-build web-test
 
 dev-up:
 	$(COMPOSE) up -d
@@ -23,3 +24,22 @@ migrate:
 
 migrate-revision:
 	alembic -c api/alembic.ini revision --autogenerate -m "$(m)"
+
+# --- web/ (Next.js dashboard) ----------------------------------------------
+# A separate Node project; full local stack is the 4-terminal flow:
+#   1. make dev-up
+#   2. python -m api.main
+#   3. healthsecure-worker
+#   4. make web-dev   (or `cd web && pnpm dev`)
+
+web-install:
+	cd web && pnpm install
+
+web-dev:
+	cd web && pnpm dev
+
+web-build:
+	cd web && pnpm build
+
+web-test:
+	cd web && pnpm test
