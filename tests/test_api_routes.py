@@ -175,6 +175,48 @@ async def test_delete_target_removes_it(client: AsyncClient) -> None:
     assert missing.status_code == 404
 
 
+async def test_create_target_duplicate_name_returns_409(
+    client: AsyncClient,
+) -> None:
+    """Two targets in one org with the same name → 409 target_name_taken."""
+    token, _ = await _signup(client, email="a@example.com", slug="org-a")
+    first = await client.post(
+        "/targets",
+        headers=_auth(token),
+        json={"name": "demo", "base_url": "http://localhost:8080"},
+    )
+    assert first.status_code == 201, first.text
+
+    dup = await client.post(
+        "/targets",
+        headers=_auth(token),
+        json={"name": "demo", "base_url": "http://localhost:9090"},
+    )
+    assert dup.status_code == 409, dup.text
+    assert dup.json()["detail"] == "target_name_taken"
+
+
+async def test_create_target_same_name_in_different_orgs_succeeds(
+    client: AsyncClient,
+) -> None:
+    """The uniqueness constraint is per-org; cross-org reuse is allowed."""
+    token_a, _ = await _signup(client, email="a@example.com", slug="org-a")
+    token_b, _ = await _signup(client, email="b@example.com", slug="org-b")
+
+    a = await client.post(
+        "/targets",
+        headers=_auth(token_a),
+        json={"name": "demo", "base_url": "http://localhost:8080"},
+    )
+    b = await client.post(
+        "/targets",
+        headers=_auth(token_b),
+        json={"name": "demo", "base_url": "http://localhost:9090"},
+    )
+    assert a.status_code == 201, a.text
+    assert b.status_code == 201, b.text
+
+
 # ---------------------------------------------------------------------------
 # Scans
 # ---------------------------------------------------------------------------

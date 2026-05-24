@@ -6,6 +6,7 @@ import {
   ComplianceMappingSchema,
   FindingSchema,
   ScanSchema,
+  TargetSchema,
 } from "@/lib/api/types";
 
 afterEach(() => {
@@ -118,5 +119,27 @@ describe("Scan / Finding schemas", () => {
     expect(parsed.gdpr).toEqual([]);
     expect(parsed.hitrust).toEqual([]);
     expect(parsed.dpdp).toEqual([]);
+  });
+
+  it("TargetSchema parses a target without an auth token set", () => {
+    const payload = {
+      id: "00000000-0000-0000-0000-000000000020",
+      organization_id: "00000000-0000-0000-0000-000000000002",
+      name: "demo",
+      base_url: "https://api.example.com",
+      scope: [],
+      excluded_paths: [],
+      test_user_ids: [],
+      auth_header: "Authorization",
+      auth_token_set: false,
+      rate_limit_rps: 5,
+      enabled_modules: ["phi_leakage", "headers"],
+      is_active: true,
+      created_at: "2026-05-24T00:00:00Z",
+      updated_at: "2026-05-24T00:00:00Z",
+    };
+    const parsed = TargetSchema.parse(payload);
+    expect(parsed.auth_token_set).toBe(false);
+    expect(parsed.enabled_modules).toEqual(["phi_leakage", "headers"]);
   });
 });

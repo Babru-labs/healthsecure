@@ -198,6 +198,48 @@ export const useFinding = (id: string | undefined) =>
     enabled: !!id,
   });
 
+// ---------------------------------------------------------------------------
+// Dashboard composite
+// ---------------------------------------------------------------------------
+
+/**
+ * Single hook backing the dashboard home metrics. Composes the three
+ * underlying queries so the page can render with one loading flag and
+ * one error path. ``scansLast30Days`` is computed client-side because
+ * the API doesn't take a created_at range filter (yet).
+ */
+export function useDashboardMetrics() {
+  const targetsQuery = useTargets();
+  const recentScansQuery = useScans({ limit: 200, offset: 0 });
+  const openFindingsQuery = useFindings({ status: "open", limit: 500 });
+
+  const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const scansLast30Days = (recentScansQuery.data ?? []).filter((s) => {
+    const ts = Date.parse(s.created_at);
+    return Number.isFinite(ts) && ts >= since;
+  });
+
+  const openFindings = openFindingsQuery.data ?? [];
+  const openSummary: Record<string, number> = {};
+  for (const f of openFindings) {
+    openSummary[f.severity] = (openSummary[f.severity] ?? 0) + 1;
+  }
+
+  return {
+    targets: targetsQuery.data ?? [],
+    scans: recentScansQuery.data ?? [],
+    scansLast30Days,
+    openFindings,
+    openSummary,
+    isLoading:
+      targetsQuery.isLoading ||
+      recentScansQuery.isLoading ||
+      openFindingsQuery.isLoading,
+    error:
+      targetsQuery.error ?? recentScansQuery.error ?? openFindingsQuery.error,
+  };
+}
+
 export function useUpdateFindingStatus() {
   const qc = useQueryClient();
   return useMutation({

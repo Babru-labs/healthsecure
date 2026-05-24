@@ -11,6 +11,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth.deps import current_active_user
@@ -22,6 +23,25 @@ from api.schemas.targets import TargetCreate, TargetRead, TargetUpdate
 from api.security import encryption
 
 router = APIRouter(tags=["targets"])
+
+# Name of the per-org unique constraint on ``targets(organization_id, name)``.
+# Lives alongside the model in api/models/target.py; pinned here so the route
+# can recognise it in an IntegrityError without parsing free-form messages.
+_TARGET_NAME_CONSTRAINT = "uq_targets_org_name"
+
+
+def _is_duplicate_target_name(exc: IntegrityError) -> bool:
+    """True iff this IntegrityError is the per-org name uniqueness violation.
+
+    asyncpg surfaces a ``constraint_name`` attribute on its underlying
+    ``UniqueViolationError``; we prefer that and fall back to a substring
+    check on the string form for other drivers.
+    """
+    orig = exc.orig
+    constraint = getattr(orig, "constraint_name", None)
+    if constraint == _TARGET_NAME_CONSTRAINT:
+        return True
+    return _TARGET_NAME_CONSTRAINT in str(orig)
 
 
 @router.get("/targets", response_model=list[TargetRead])
@@ -47,20 +67,29 @@ async def create_target(
 ) -> TargetRead:
     """Create a new target. Encrypts ``auth_token`` if provided."""
     encrypted = encryption.encrypt(body.auth_token) if body.auth_token else None
-    target = await repo.create(
-        name=body.name,
-        base_url=str(body.base_url),
-        scope=body.scope,
-        excluded_paths=body.excluded_paths,
-        test_user_ids=body.test_user_ids,
-        auth_header=body.auth_header,
-        auth_token_encrypted=encrypted,
-        auth_token_set=encrypted is not None,
-        rate_limit_rps=body.rate_limit_rps,
-        enabled_modules=body.enabled_modules,
-        created_by_user_id=user.id,
-    )
-    await session.commit()
+    try:
+        target = await repo.create(
+            name=body.name,
+            base_url=str(body.base_url),
+            scope=body.scope,
+            excluded_paths=body.excluded_paths,
+            test_user_ids=body.test_user_ids,
+            auth_header=body.auth_header,
+            auth_token_encrypted=encrypted,
+            auth_token_set=encrypted is not None,
+            rate_limit_rps=body.rate_limit_rps,
+            enabled_modules=body.enabled_modules,
+            created_by_user_id=user.id,
+        )
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if _is_duplicate_target_name(exc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="target_name_taken",
+            ) from exc
+        raise
     await session.refresh(target)
     return TargetRead.model_validate(target)
 
@@ -100,7 +129,16 @@ async def update_target(
         fields["base_url"] = str(fields["base_url"])
     for column, value in fields.items():
         setattr(target, column, value)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if _is_duplicate_target_name(exc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="target_name_taken",
+            ) from exc
+        raise
     await session.refresh(target)
     return TargetRead.model_validate(target)
 

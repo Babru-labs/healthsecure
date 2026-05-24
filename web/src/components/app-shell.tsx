@@ -49,13 +49,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Scans", href: "/scans", icon: ShieldCheck },
-  {
-    label: "Targets",
-    href: "/targets",
-    icon: TargetIcon,
-    disabled: true,
-    disabledReason: "Coming soon",
-  },
+  { label: "Targets", href: "/targets", icon: TargetIcon },
   {
     label: "Findings",
     href: "/findings",

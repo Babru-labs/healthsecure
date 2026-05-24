@@ -1,11 +1,8 @@
 #!/usr/bin/env node
 // One-shot end-to-end smoke for the dashboard.
 //
-// Drives a real browser through:
-//   1. Auth flow: signup → dashboard → logout → re-login
-//   2. Dashboard flow: create a target + scan via the API, wait for the
-//      worker to finish, then navigate the UI through /scans → scan
-//      detail → finding detail, screenshotting each.
+// Drives a real browser through the full signup → first target → first
+// scan → review-findings loop, screenshotting at each milestone.
 //
 // Prereqs (in separate terminals):
 //   - make dev-up
@@ -32,13 +29,14 @@ const PASSWORD = "smokeTestPass1234";
 // Deliberately long org name so the top-bar truncation is exercised.
 const ORG_NAME = `Long Health Organization Name For Truncation Testing ${SUFFIX}`;
 const ORG_SLUG = `smoke-${SUFFIX}`;
+const TARGET_NAME = "demo-vulnerable";
 
 const screenshotsDir = resolve(process.cwd(), ".smoke");
 const path = (name) => resolve(screenshotsDir, `${name}-${SUFFIX}.png`);
 
 mkdirSync(screenshotsDir, { recursive: true });
 
-// -------------- API helpers (used to seed the smoke's test data) -----------
+// -------------- API helpers ----------------------------------------------
 
 async function apiPost(pathname, body, token) {
   const res = await fetch(`${API_BASE}${pathname}`, {
@@ -59,9 +57,7 @@ async function apiPost(pathname, body, token) {
 
 async function apiGet(pathname, token) {
   const res = await fetch(`${API_BASE}${pathname}`, {
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   if (!res.ok) {
     throw new Error(
@@ -71,34 +67,40 @@ async function apiGet(pathname, token) {
   return res.json();
 }
 
-async function waitForScanComplete(scanId, token) {
+async function waitForScanCompletion(token) {
+  // Poll the org's scans list, return when the most-recent one is terminal.
   const deadline = Date.now() + SCAN_TIMEOUT_SECONDS * 1000;
-  let lastStatus = "queued";
+  let lastStatus = "";
   while (Date.now() < deadline) {
-    const scan = await apiGet(`/scans/${scanId}`, token);
-    if (scan.status !== lastStatus) {
-      console.log(`     scan status: ${scan.status}`);
-      lastStatus = scan.status;
+    const scans = await apiGet("/scans?limit=1", token);
+    const top = scans[0];
+    if (top && top.status !== lastStatus) {
+      console.log(`     scan ${top.id}: ${top.status}`);
+      lastStatus = top.status;
     }
     if (
-      scan.status === "completed" ||
-      scan.status === "failed" ||
-      scan.status === "cancelled"
+      top &&
+      (top.status === "completed" ||
+        top.status === "failed" ||
+        top.status === "cancelled")
     ) {
-      return scan;
+      return top;
     }
     await new Promise((r) => setTimeout(r, 2_000));
   }
   throw new Error(
-    `scan ${scanId} did not reach a terminal state in ${SCAN_TIMEOUT_SECONDS}s`,
+    `no scan reached a terminal state in ${SCAN_TIMEOUT_SECONDS}s`,
   );
 }
 
-// ---------------------- Main flow -----------------------------------------
+// ---------------------- Main flow ----------------------------------------
 
 async function main() {
   const browser = await chromium.launch();
-  const context = await browser.newContext();
+  // 1280×800 is the spec viewport for the dialog density check —
+  // a "shorter than typical" laptop where Cancel/Save must remain
+  // visible without scroll when Advanced is collapsed.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
 
   page.on("pageerror", (err) => console.error("[pageerror]", err));
@@ -106,7 +108,8 @@ async function main() {
     if (msg.type() === "error") console.error("[console:error]", msg.text());
   });
 
-  console.log("==> 1. signup via API (also drives UI auth flow downstream)");
+  // ---- 1. signup via API to skip the UI signup form for the bulk ----
+  console.log("==> 1. signup via API");
   const signup = await apiPost("/signup", {
     email: EMAIL,
     password: PASSWORD,
@@ -115,65 +118,106 @@ async function main() {
   });
   const token = signup.access_token;
 
-  console.log("==> 2. create target + scan via API");
-  const target = await apiPost(
-    "/targets",
-    {
-      name: "demo-vulnerable",
-      base_url: TARGET_URL,
-      // API schema requires rate_limit_rps > 0; pick something high so
-      // the scan finishes in the smoke timeout.
-      rate_limit_rps: 100,
-    },
-    token,
-  );
-  const scan = await apiPost("/scans", { target_id: target.id }, token);
-
-  console.log(`==> 3. wait for worker to complete scan ${scan.id}`);
-  const finalScan = await waitForScanComplete(scan.id, token);
-  if (finalScan.status !== "completed") {
-    throw new Error(
-      `expected scan to complete; got status=${finalScan.status}, errors=${JSON.stringify(finalScan.errors)}`,
-    );
-  }
-  const summary = finalScan.summary ?? {};
-  const totalFindings = Object.values(summary).reduce(
-    (a, b) => a + (b || 0),
-    0,
-  );
-  console.log(`     completed with ${totalFindings} findings`);
-
-  // ------- UI: log in as the new user -------
-  console.log("==> 4. UI: log in");
+  // ---- 2. UI login ----
+  console.log("==> 2. UI: log in");
   await page.goto(`${DASHBOARD_BASE}/login`);
   await page.getByLabel(/^email$/i).fill(EMAIL);
   await page.getByLabel(/^password$/i).fill(PASSWORD);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL("**/dashboard", { timeout: 10_000 });
-  // The login flow fires a "Welcome back" sonner toast that lingers
-  // for ~4s; wait it out so subsequent screenshots are clean.
+  // Wait the "Welcome back" toast out for clean screenshots.
   await page.waitForTimeout(4_500);
 
-  // ------- UI: scans list -------
-  console.log("==> 5. UI: navigate to /scans, screenshot");
-  await page.getByRole("link", { name: /^Scans$/i }).first().click();
-  await page.waitForURL("**/scans");
+  // ---- 3. Dashboard onboarding (no targets yet) ----
+  console.log("==> 3. capture dashboard-onboarding");
+  await page.getByText(/Set up your first target/i).waitFor();
+  await page.screenshot({ path: path("dashboard-onboarding"), fullPage: true });
+
+  // ---- 4. Open the Add target dialog from the onboarding card, fill it ----
+  console.log("==> 4. open Add target dialog, fill, capture form (Advanced collapsed)");
+  await page
+    .getByRole("button", { name: /^Add target$/i })
+    .first()
+    .click();
+  // Wait for the dialog AND its backdrop fade-in to complete before
+  // screenshotting. Without this, Playwright can capture mid-animation
+  // and the backdrop comes out faint/missing in the PNG even though it
+  // renders fully in a real browser.
+  await page.locator('[role="dialog"]').waitFor({ state: "visible" });
+  await page.waitForTimeout(300);
+  await page.getByLabel(/^name \*$/i).fill(TARGET_NAME);
+  await page.getByLabel(/base url/i).fill(TARGET_URL);
+  // Screenshot in the DEFAULT state — Advanced collapsed, Cancel/Save
+  // visible — so we can verify the dialog fits a 1280×800 viewport.
+  // ``fullPage: false`` captures only the viewport: if the form clips,
+  // it'll be obvious in the saved PNG.
+  await page.screenshot({ path: path("target-form-filled"), fullPage: false });
+
+  // Then expand Advanced and bump the rate limit so the worker scan
+  // completes inside the smoke timeout. Not captured.
+  await page.getByRole("button", { name: /^Advanced$/i }).click();
+  const rateInput = page.getByLabel(/rate limit/i);
+  // Form validator caps rate_limit at 50; 50 is plenty for the demo
+  // target on loopback to finish inside the scan timeout.
+  await rateInput.fill("50");
+
+  // ---- 5. Submit ----
+  console.log("==> 5. submit the form, wait for the row in /targets");
+  await page.getByRole("button", { name: /^Add target$/i }).last().click();
+  // Dialog closes on success; row should appear on the next screen render.
+  // The dashboard onboarding state goes away once the target list refetches.
+  await page.waitForTimeout(800);
+
+  // ---- 6. Navigate to /targets, screenshot the list with one row ----
+  // Direct goto is more reliable than sidebar clicks here — the dialog's
+  // close transition + the dashboard refetch race the click otherwise.
+  console.log("==> 6. capture targets list");
+  await page.goto(`${DASHBOARD_BASE}/targets`);
+  await page.getByRole("heading", { name: /^Targets$/i }).waitFor();
+  await page.getByText(TARGET_NAME).first().waitFor();
+  await page.waitForTimeout(800); // let row hover-actions settle
+  await page.screenshot({ path: path("targets-list"), fullPage: true });
+
+  // ---- 7. Click Scan now on the target row ----
+  console.log("==> 7. click Scan now on the target row");
+  // The row-action cell is opacity:0 by default and reveals on hover.
+  // Hover the row first so Playwright sees the button as actionable.
+  const row = page.locator("tr", { hasText: TARGET_NAME });
+  await row.hover();
+  await row.getByRole("button", { name: /Scan now/i }).click();
+
+  // ---- 8. Wait for the worker to finish ----
+  console.log(`==> 8. wait for scan completion (<= ${SCAN_TIMEOUT_SECONDS}s)`);
+  const finalScan = await waitForScanCompletion(token);
+  if (finalScan.status !== "completed") {
+    throw new Error(
+      `expected scan to complete; got status=${finalScan.status}`,
+    );
+  }
+
+  // ---- 9. Back to /dashboard for the populated metrics screenshot ----
+  console.log("==> 9. capture dashboard-with-data");
+  await page.goto(`${DASHBOARD_BASE}/dashboard`);
+  // Wait for the metric cards to render.
+  await page.getByText(/Recent scans/i).waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path("dashboard-with-data"), fullPage: true });
+
+  // ---- 10–12. Existing flows: /scans → detail → finding detail ----
+  console.log("==> 10. capture scans-list");
+  await page.goto(`${DASHBOARD_BASE}/scans`);
   await page.getByRole("heading", { name: /^Scans$/i }).waitFor();
-  // Wait for the row to actually render.
-  await page.getByText("demo-vulnerable").first().waitFor();
+  await page.getByText(TARGET_NAME).first().waitFor();
   await page.screenshot({ path: path("scans-list"), fullPage: true });
 
-  // ------- UI: scan detail -------
-  console.log("==> 6. UI: click scan row, screenshot detail");
-  await page.getByText("demo-vulnerable").first().click();
+  console.log("==> 11. capture scan-detail");
+  await page.getByText(TARGET_NAME).first().click();
   await page.waitForURL(/\/scans\/[0-9a-f-]+$/, { timeout: 5_000 });
   await page.getByRole("heading", { name: /Findings by severity/i }).waitFor();
-  // Wait for findings rows to render.
   await page.waitForSelector("table tbody tr", { timeout: 10_000 });
   await page.screenshot({ path: path("scan-detail"), fullPage: true });
 
-  // ------- UI: finding detail -------
-  console.log("==> 7. UI: click a finding row, screenshot detail");
+  console.log("==> 12. capture finding-detail");
   await page.locator("table tbody tr").first().click();
   await page.waitForURL(/\/scans\/[0-9a-f-]+\/findings\/[0-9a-f-]+$/, {
     timeout: 5_000,
@@ -185,9 +229,17 @@ async function main() {
 
   console.log("==> PASS");
   console.log("Screenshots:");
-  console.log(`  ${path("scans-list")}`);
-  console.log(`  ${path("scan-detail")}`);
-  console.log(`  ${path("finding-detail")}`);
+  for (const name of [
+    "dashboard-onboarding",
+    "target-form-filled",
+    "targets-list",
+    "dashboard-with-data",
+    "scans-list",
+    "scan-detail",
+    "finding-detail",
+  ]) {
+    console.log(`  ${path(name)}`);
+  }
 }
 
 main().catch((err) => {

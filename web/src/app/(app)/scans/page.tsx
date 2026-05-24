@@ -3,11 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronDown, Plus } from "lucide-react";
 
 import { RelativeTime } from "@/components/relative-time";
+import { ScanNowButton } from "@/components/scan-now-button";
 import { SeverityCountSummary } from "@/components/severity-count-summary";
 import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -56,9 +66,7 @@ export default function ScansListPage() {
             Runs of HealthSecure across your targets.
           </p>
         </div>
-        <span title="Add a target first" className="inline-block">
-          <Button disabled>New scan</Button>
-        </span>
+        <NewScanButton targets={targets ?? []} />
       </header>
 
       <div className="rounded-lg border bg-card">
@@ -194,13 +202,76 @@ function EmptyState() {
         Add a target and run your first scan. Findings will land here as they
         come in.
       </p>
-      <span title="Coming soon" className="inline-block">
-        <Button asChild disabled variant="outline">
-          <Link href="/targets" aria-disabled tabIndex={-1}>
-            Set up a target
-          </Link>
+      <Button asChild variant="outline">
+        <Link href="/targets">Set up a target</Link>
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * "New scan" entry point. Without any targets it routes to /targets with
+ * a tooltip explaining why. With targets it opens a dropdown listing
+ * them — clicking a target uses the same ScanNowButton flow as the
+ * targets list, keeping the codepath uniform.
+ */
+function NewScanButton({ targets }: { targets: Target[] }) {
+  const router = useRouter();
+  if (targets.length === 0) {
+    return (
+      <span title="Add a target first">
+        <Button variant="outline" onClick={() => router.push("/targets")}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          New scan
         </Button>
       </span>
-    </div>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>
+          <Plus className="mr-1.5 h-4 w-4" />
+          New scan
+          <ChevronDown className="ml-1.5 h-4 w-4 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel>Scan target</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {targets.map((t) => (
+          <DropdownMenuItem
+            key={t.id}
+            // Render-as-div so the inner ScanNowButton owns its own click.
+            className="p-0"
+            asChild
+          >
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{t.name}</div>
+                <div className="truncate font-mono text-xs text-muted-foreground">
+                  {hostOf(t.base_url)}
+                </div>
+              </div>
+              <ScanNowButton
+                targetId={t.id}
+                size="sm"
+                variant="outline"
+                hideIcon
+                label="Run"
+              />
+            </div>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => router.push("/targets")}
+          className="text-sm"
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          Add target…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
