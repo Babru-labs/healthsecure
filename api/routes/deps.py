@@ -4,6 +4,10 @@ Each repo factory injects the *current user's* organization_id into the
 repository it returns. This is how tenant isolation is enforced at the
 route boundary: a handler that depends on ``get_target_repo`` literally
 cannot operate on another tenant's targets — there is no escape hatch.
+
+``get_scan_queue`` returns a process-wide singleton ScanQueue, lazily
+constructed on first use. Tests override it via
+``app.dependency_overrides[get_scan_queue]``.
 """
 
 from __future__ import annotations
@@ -12,12 +16,14 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth.deps import current_active_user
+from api.config import get_settings
 from api.db import get_db
 from api.models.user import User
 from api.repositories.findings import FindingRepository
 from api.repositories.organizations import OrganizationRepository
 from api.repositories.scans import ScanRepository
 from api.repositories.targets import TargetRepository
+from worker.queue import ScanQueue
 
 
 async def get_target_repo(
@@ -49,6 +55,24 @@ async def get_organization_repo(
 ) -> OrganizationRepository:
     """Unscoped ``OrganizationRepository`` — the tenant resolver."""
     return OrganizationRepository(session)
+
+
+_scan_queue: ScanQueue | None = None
+
+
+def get_scan_queue() -> ScanQueue:
+    """Return the process-wide :class:`ScanQueue` (built on first call).
+
+    Lifetime is the process; the Redis client inside the queue is
+    cleaned up at interpreter shutdown via its own ``__del__``. We
+    don't close it from a FastAPI shutdown hook because the queue is
+    also imported by the worker — keeping the lifecycle owned by the
+    process keeps both call sites symmetric.
+    """
+    global _scan_queue
+    if _scan_queue is None:
+        _scan_queue = ScanQueue.from_url(get_settings().redis_url)
+    return _scan_queue
 
 
 def require_role(*allowed: str):

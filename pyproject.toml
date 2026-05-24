@@ -36,6 +36,7 @@ dev = [
   "flask>=3.0",  # via selftest extra; duplicated here for one-shot dev install
   "testcontainers[postgres]>=4.0",
   "httpx>=0.27",  # required by httpx.AsyncClient + ASGITransport in api tests
+  "fakeredis>=2.20",  # in-process Redis stand-in for worker queue tests
 ]
 # Required by `healthsecure selftest` and the bundled vulnerable demo target.
 # Kept out of base deps so a normal install stays slim.
@@ -53,14 +54,16 @@ api = [
   "python-jose[cryptography]>=3.3",
   "passlib[bcrypt]>=1.7",
   "fastapi-users[sqlalchemy]>=14.0",
+  "redis>=5.0",  # async client used by the scan worker queue
 ]
 
 [project.scripts]
 healthsecure = "scanner.cli:main"
 healthsecure-api = "api.main:run"
+healthsecure-worker = "worker.main:run"
 
 [tool.setuptools.packages.find]
-include = ["scanner*", "reports*", "api*"]
+include = ["scanner*", "reports*", "api*", "worker*"]
 exclude = ["tests*"]
 
 [tool.setuptools.package-data]

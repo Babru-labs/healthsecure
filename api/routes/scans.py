@@ -1,7 +1,13 @@
-"""``/scans`` routes — list, create (queue), detail, findings, cancel.
+"""``/scans`` routes — list, create (queue + enqueue), detail, findings, cancel.
 
-The actual scan execution happens in a worker (next prompt). This
-prompt only creates the ``queued`` row and validates the target.
+Creating a scan writes a ``queued`` row to Postgres and then pushes a
+:class:`ScanJob` onto the Redis queue. The DB commit happens FIRST so
+that an enqueue failure can be reconciled later (the row already
+exists) rather than producing a phantom job pointing at no row.
+
+The enqueue failure path is intentionally swallowed: the row is the
+authoritative record. A reconciliation sweep (a future prompt) will
+re-enqueue rows that have been ``queued`` past some threshold.
 """
 
 from __future__ import annotations
@@ -24,11 +30,17 @@ from api.repositories.targets import TargetRepository
 from api.routes.deps import (
     get_finding_repo,
     get_scan_repo,
+    get_scan_queue,
     get_target_repo,
     require_writer,
 )
 from api.schemas.findings import FindingRead
 from api.schemas.scans import ScanCreate, ScanRead
+from scanner.utils.logging import get_logger
+from worker.job import ScanJob
+from worker.queue import ScanQueue
+
+log = get_logger("api.scans")
 
 router = APIRouter(tags=["scans"])
 
@@ -69,13 +81,19 @@ async def create_scan(
     user: Annotated[User, Depends(require_writer)],
     target_repo: Annotated[TargetRepository, Depends(get_target_repo)],
     scan_repo: Annotated[ScanRepository, Depends(get_scan_repo)],
+    queue: Annotated[ScanQueue, Depends(get_scan_queue)],
 ) -> ScanRead:
-    """Create a queued scan against ``target_id``.
+    """Create a queued scan against ``target_id`` and enqueue the job.
 
-    Worker pickup is the next prompt; here we only persist the row.
     A 404 is returned if the target doesn't belong to this org —
     deliberately the same response as a non-existent id, so callers
     can't probe for sibling tenants.
+
+    Order of operations: DB commit FIRST, queue enqueue second. If the
+    enqueue fails (Redis down, network blip), the row still exists
+    with status='queued' and a reconciliation sweep can re-enqueue it
+    later. The reverse order would leave the worker holding a phantom
+    job pointing at a row that was never committed.
     """
     target = await target_repo.get(body.target_id)
     if target is None:
@@ -89,6 +107,14 @@ async def create_scan(
     )
     await session.commit()
     await session.refresh(scan)
+
+    try:
+        await queue.enqueue(
+            ScanJob.new(scan_id=scan.id, organization_id=scan.organization_id)
+        )
+    except Exception:  # noqa: BLE001 -- never fail the API on enqueue trouble
+        log.exception("scan.enqueue_failed scan=%s", scan.id)
+
     return ScanRead.model_validate(scan)
 
 
