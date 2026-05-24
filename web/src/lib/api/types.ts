@@ -79,6 +79,35 @@ export const ScanStatusSchema = z.enum([
 ]);
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 
+export const TERMINAL_SCAN_STATUSES: readonly ScanStatus[] = [
+  "completed",
+  "failed",
+  "cancelled",
+] as const;
+
+/**
+ * Compliance citations attached to a finding. Each framework is a list
+ * of citation strings; an empty list means the framework wasn't impacted.
+ * ``passthrough`` lets the API add new frameworks without breaking the UI.
+ */
+export const ComplianceMappingSchema = z
+  .object({
+    hipaa: z.array(z.string()).default([]),
+    gdpr: z.array(z.string()).default([]),
+    hitrust: z.array(z.string()).default([]),
+    dpdp: z.array(z.string()).default([]),
+  })
+  .passthrough();
+export type ComplianceMapping = z.infer<typeof ComplianceMappingSchema>;
+
+export const FindingStatusSchema = z.enum([
+  "open",
+  "acknowledged",
+  "false_positive",
+  "fixed",
+]);
+export type FindingStatus = z.infer<typeof FindingStatusSchema>;
+
 export const ScanSchema = z.object({
   id: UuidSchema,
   organization_id: UuidSchema,
@@ -118,7 +147,7 @@ export const FindingSchema = z.object({
   location: z.string(),
   evidence: z.string(),
   remediation: z.string(),
-  compliance: z.record(z.string(), z.array(z.string())),
+  compliance: ComplianceMappingSchema,
   cwe: z.string().nullable(),
   owasp: z.string().nullable(),
   references: z.array(z.string()),

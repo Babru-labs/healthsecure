@@ -1,6 +1,6 @@
 COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: dev-up dev-down dev-logs dev-psql dev-reset migrate migrate-revision \
+.PHONY: dev-up dev-down dev-logs dev-psql dev-reset dev-seed migrate migrate-revision \
         web-install web-dev web-build web-test
 
 dev-up:
@@ -24,6 +24,11 @@ migrate:
 
 migrate-revision:
 	alembic -c api/alembic.ini revision --autogenerate -m "$(m)"
+
+# Idempotent demo data: org/user/target plus a freshly-queued scan.
+# Assumes the API DB is migrated and Redis is up (`make dev-up && make migrate`).
+dev-seed:
+	.venv/bin/python scripts/seed_dev.py
 
 # --- web/ (Next.js dashboard) ----------------------------------------------
 # A separate Node project; full local stack is the 4-terminal flow:

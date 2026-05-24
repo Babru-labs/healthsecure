@@ -43,7 +43,10 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
             "164.312(d) — Person or Entity Authentication",
             "164.308(a)(5)(ii)(D) — Password Management",
         ],
-        gdpr=["Art. 32(1)(b) — Ensuring confidentiality and integrity", "Art. 5(1)(f)"],
+        gdpr=[
+            "Art. 32(1)(b) — Ensuring confidentiality and integrity",
+            "Art. 5(1)(f) — Integrity and confidentiality",
+        ],
         hitrust=["01.b — User Registration", "01.d — User Password Management"],
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
@@ -59,7 +62,10 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
     ),
     Category.INJECTION: ComplianceMapping(
         hipaa=["164.312(c)(1) — Integrity", "164.308(a)(1)(ii)(A) — Risk Analysis"],
-        gdpr=["Art. 32 — Security of processing", "Art. 5(1)(f)"],
+        gdpr=[
+            "Art. 32 — Security of processing",
+            "Art. 5(1)(f) — Integrity and confidentiality",
+        ],
         hitrust=["10.k — Application Vulnerability Management", "10.b — Input Data Validation"],
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
@@ -96,7 +102,10 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
             "164.312(e)(1) — Transmission Security",
             "164.312(e)(2)(ii) — Encryption (transmission)",
         ],
-        gdpr=["Art. 32(1)(a) — Encryption of personal data", "Art. 5(1)(f)"],
+        gdpr=[
+            "Art. 32(1)(a) — Encryption of personal data",
+            "Art. 5(1)(f) — Integrity and confidentiality",
+        ],
         hitrust=["09.s — Information Exchange Policies", "10.f — Policy on the Use of Cryptographic Controls"],
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
@@ -105,7 +114,10 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
             "164.312(a)(2)(iv) — Encryption and Decryption",
             "164.312(e)(2)(ii) — Encryption (transmission)",
         ],
-        gdpr=["Art. 32(1)(a) — Encryption of personal data", "Art. 34(3)(a)"],
+        gdpr=[
+            "Art. 32(1)(a) — Encryption of personal data",
+            "Art. 34(3)(a) — Encryption as breach-notification exemption",
+        ],
         hitrust=["10.f — Policy on the Use of Cryptographic Controls", "10.g — Key Management"],
         dpdp=["Sec. 8(5) — Reasonable security safeguards"],
     ),
@@ -116,7 +128,10 @@ COMPLIANCE_MAP: dict[Category, ComplianceMapping] = {
         ],
         gdpr=["Art. 30 — Records of processing activities", "Art. 33 — Notification of personal data breach"],
         hitrust=["09.aa — Audit Logging", "09.ab — Monitoring System Use"],
-        dpdp=["Sec. 8(7) — Notice of breach", "Sec. 8(5)"],
+        dpdp=[
+            "Sec. 8(7) — Notice of breach",
+            "Sec. 8(5) — Reasonable security safeguards",
+        ],
     ),
     Category.MISCONFIG: ComplianceMapping(
         hipaa=[

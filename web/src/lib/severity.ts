@@ -22,6 +22,25 @@ export const SEVERITY_ORDER: readonly Severity[] = [
 ] as const;
 
 /**
+ * Numeric weights for sorting findings by severity (higher = more urgent).
+ * Matches the relative ordering used by ``scanner.models.Severity.score``;
+ * the absolute integer values differ but the comparison results are
+ * identical, which is all the UI needs.
+ */
+export const SEVERITY_SCORE: Record<Severity, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+  info: 0,
+};
+
+/** Look up a severity score from an arbitrary string (unknowns sink to -1). */
+export function severityScore(label: string): number {
+  return SEVERITY_SCORE[label as Severity] ?? -1;
+}
+
+/**
  * Background + text classes for a severity badge.
  *
  * Tailwind has to see literal class strings at build time for purging, so
